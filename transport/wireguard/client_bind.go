@@ -15,6 +15,7 @@ import (
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/wireguard-go/conn"
+	wgobf "github.com/wg-obf-client/wg-obfuscator-go"
 )
 
 var _ conn.Bind = (*ClientBind)(nil)
@@ -32,9 +33,14 @@ type ClientBind struct {
 	done                chan struct{}
 	destination         M.Socksaddr
 	reserved            [3]uint8
+	obfuscator          *wgobf.Config
 }
 
 func NewClientBind(ctx context.Context, logger logger.Logger, dialer N.Dialer, destination M.Socksaddr, reserved [3]uint8) *ClientBind {
+	return NewClientBindWithObfuscator(ctx, logger, dialer, destination, reserved, nil)
+}
+
+func NewClientBindWithObfuscator(ctx context.Context, logger logger.Logger, dialer N.Dialer, destination M.Socksaddr, reserved [3]uint8, obfuscator *wgobf.Config) *ClientBind {
 	return &ClientBind{
 		ctx:                 ctx,
 		logger:              logger,
@@ -43,6 +49,7 @@ func NewClientBind(ctx context.Context, logger logger.Logger, dialer N.Dialer, d
 		done:                make(chan struct{}),
 		destination:         destination,
 		reserved:            reserved,
+		obfuscator:          obfuscator,
 	}
 }
 
@@ -74,8 +81,17 @@ func (c *ClientBind) connect() (*wireConn, error) {
 	if err != nil {
 		return nil, err
 	}
+	var packetConn net.PacketConn = bufio.NewPacketConn(udpConn)
+	if c.obfuscator != nil {
+		obfConn, obfErr := wgobf.WrapPacketConn(packetConn, *c.obfuscator)
+		if obfErr != nil {
+			packetConn.Close()
+			return nil, obfErr
+		}
+		packetConn = obfConn
+	}
 	serverConn = &wireConn{
-		PacketConn: bufio.NewPacketConn(udpConn),
+		PacketConn: packetConn,
 		done:       make(chan struct{}),
 	}
 	c.conn.Store(serverConn)

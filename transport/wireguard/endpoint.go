@@ -137,7 +137,7 @@ func NewEndpoint(options EndpointOptions) (*Endpoint, error) {
 func (e *Endpoint) Start() error {
 	var bind conn.Bind
 	udpListener, isUDPListener := common.Cast[dialer.UDPListener](e.options.Dialer)
-	if isUDPListener {
+	if isUDPListener && e.options.Obfuscator == nil {
 		listenerControl, egressEnabled := udpListener.UDPListenerControl()
 		standardBind := conn.NewStdNetBind(listenerControl).(*conn.StdNetBind)
 		if e.options.ListenPort == 0 && len(e.peers) == 1 && e.peers[0].endpoint.IsValid() {
@@ -176,9 +176,9 @@ func (e *Endpoint) Start() error {
 				destination = M.SocksaddrFromNetIP(e.peers[0].endpoint)
 			}
 		}
-		bind = NewClientBind(e.options.Context, e.options.Logger, e.options.Dialer, destination, reserved)
+		bind = NewClientBindWithObfuscator(e.options.Context, e.options.Logger, e.options.Dialer, destination, reserved, e.options.Obfuscator)
 	}
-	if isUDPListener || len(e.peers) > 1 {
+	if (isUDPListener && e.options.Obfuscator == nil) || len(e.peers) > 1 {
 		for _, peer := range e.peers {
 			if peer.endpoint.IsValid() && peer.reserved != [3]uint8{} {
 				bind.SetReservedForEndpoint(peer.endpoint, peer.reserved)

@@ -19,7 +19,16 @@ type WireGuardEndpointOptions struct {
 	UDPFiltering UDPNATBehavior                   `json:"udp_filtering,omitempty"`
 	UDPNATMax    uint32                           `json:"udp_nat_max,omitempty"`
 	Workers      int                              `json:"workers,omitempty"`
+	Obfuscator   *WireGuardObfuscatorOptions      `json:"obfuscator,omitempty"`
 	DialerOptions
+}
+
+type WireGuardObfuscatorOptions struct {
+	Enabled  bool   `json:"enabled,omitempty"`
+	Key      string `json:"key,omitempty"`
+	Masking  string `json:"masking,omitempty"`
+	MaxDummy *int   `json:"max_dummy,omitempty"`
+	AllowV0  bool   `json:"allow_v0,omitempty"`
 }
 
 type WireGuardPeer struct {

@@ -24,6 +24,7 @@ import (
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 	"github.com/sagernet/sing/service"
+	wgobf "github.com/wg-obf-client/wg-obfuscator-go"
 )
 
 var (
@@ -78,6 +79,25 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	} else {
 		udpTimeout = C.UDPTimeout
 	}
+	var obfuscatorCfg *wgobf.Config
+	if options.Obfuscator != nil && options.Obfuscator.Enabled {
+		if options.Obfuscator.Key == "" {
+			return nil, E.New("missing wireguard obfuscator key")
+		}
+		if _, parseErr := wgobf.ParseMaskMode(options.Obfuscator.Masking); parseErr != nil {
+			return nil, parseErr
+		}
+		maxDummy := wgobf.MaxDummyLengthDataDefault
+		if options.Obfuscator.MaxDummy != nil {
+			maxDummy = *options.Obfuscator.MaxDummy
+		}
+		obfuscatorCfg = &wgobf.Config{
+			Key:      options.Obfuscator.Key,
+			Masking:  options.Obfuscator.Masking,
+			MaxDummy: maxDummy,
+			AllowV0:  options.Obfuscator.AllowV0,
+		}
+	}
 	networkManager := service.FromContext[adapter.NetworkManager](ctx)
 	wgEndpoint, err := wireguard.NewEndpoint(wireguard.EndpointOptions{
 		Context:         ctx,
@@ -126,7 +146,8 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 				Reserved:                    it.Reserved,
 			}
 		}),
-		Workers: options.Workers,
+		Workers:    options.Workers,
+		Obfuscator: obfuscatorCfg,
 	})
 	if err != nil {
 		return nil, err
